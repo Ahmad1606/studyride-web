@@ -1,4 +1,4 @@
-FROM php:8.2-apache
+FROM php:8.3-apache
 
 # PHP extensions: MySQL, PhpSpreadsheet (gd, zip), misc
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
