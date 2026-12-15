@@ -26,7 +26,14 @@ return new class extends Migration
             $table->string('OperationStatus')->default('Active');
 
             $table->unsignedBigInteger('ScheduleID');
-            $table->unsignedBigInteger('DriverScheduleID');
+
+            // Filled only when the driver was assigned to the schedule
+            $table->unsignedBigInteger('DriverScheduleID')->nullable();
+
+            // The actual trip: who drove it and which bus was used
+            $table->unsignedBigInteger('UserID')->nullable();
+            $table->unsignedBigInteger('BusID')->nullable();
+
             $table->unsignedBigInteger('BusRouteID');
 
             $table->foreign('ScheduleID')
@@ -37,7 +44,17 @@ return new class extends Migration
             $table->foreign('DriverScheduleID')
                 ->references('DriverScheduleID')
                 ->on('driver_schedules')
-                ->onDelete('cascade');
+                ->nullOnDelete();
+
+            $table->foreign('UserID')
+                ->references('UserID')
+                ->on('users')
+                ->nullOnDelete();
+
+            $table->foreign('BusID')
+                ->references('BusID')
+                ->on('buses')
+                ->nullOnDelete();
 
             $table->foreign('BusRouteID')
                 ->references('BusRouteID')

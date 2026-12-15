@@ -85,6 +85,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | StudyRide: student check-in radius
+    |--------------------------------------------------------------------------
+    | Students must be within this distance (metres) of the bus to check in
+    | (the bus's latest GPS, or its current stop when the GPS is old).
+    | CHECKIN_RADIUS_CHECK=false = demo (check in from anywhere).
+    */
+
+    'checkin_radius_check' => (bool) env('CHECKIN_RADIUS_CHECK', true),
+
+    'checkin_radius' => (int) env('CHECKIN_RADIUS', 100),
+
+    /*
+    |--------------------------------------------------------------------------
     | StudyRide: student Google sign-in
     |--------------------------------------------------------------------------
     | Students sign in with Google; the email must end with

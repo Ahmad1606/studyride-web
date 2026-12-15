@@ -128,6 +128,38 @@ class AdminAuthController extends Controller
     }
 
     /**
+     * Change the signed-in administrator's own password
+     * (topbar profile menu > Change Password).
+     */
+    public function updatePassword(Request $request)
+    {
+        $admin = Auth::user();
+
+        $validated = $request->validateWithBag('adminPassword', [
+            'CurrentPassword' => ['required', 'string'],
+            'NewPassword' => ['required', 'string', 'min:8', 'confirmed', 'different:CurrentPassword'],
+        ], [
+            'NewPassword.different' => 'The new password must be different from the current one.',
+        ], [
+            'CurrentPassword' => 'current password',
+            'NewPassword' => 'new password',
+        ]);
+
+        if (! Hash::check($validated['CurrentPassword'], $admin->getAuthPassword())) {
+            return back()
+                ->withErrors(['CurrentPassword' => 'The current password is incorrect.'], 'adminPassword');
+        }
+
+        $admin->Password = Hash::make($validated['NewPassword']);
+        $admin->save();
+
+        // Keep this browser signed in, sign out other browsers.
+        $request->session()->regenerate();
+
+        return back()->with('success', 'Your password has been changed.');
+    }
+
+    /**
      * Back to the login page with a message in the "login" error key.
      */
     private function failed(string $message)

@@ -14,7 +14,12 @@ return new class extends Migration
             $table->string('BusPlateNo')->unique();
             $table->string('BusCampusLocation')->nullable();
             $table->unsignedInteger('Capacity');
+
+            // Active = In Service, Inactive = Not in Service
             $table->string('BusStatus')->default('Active');
+
+            // Admin's reason when the bus is Not in Service
+            $table->string('BusNote', 255)->nullable();
 
             $table->timestamps();
         });

@@ -113,6 +113,48 @@ class User extends Authenticatable
         ];
     }
 
+    // ============================================================
+    // RULES USED BY THE ADMIN PAGES (one place for each rule)
+    // ============================================================
+
+    /**
+     * A driver who is running a trip right now.
+     */
+    public function isOnTrip(): bool
+    {
+        return $this->drivenOperations()
+            ->where('OperationStatus', 'Active')
+            ->exists();
+    }
+
+    /**
+     * A student's rides (check-ins) and reports/feedback in the trip records.
+     * Uses rides_count / reports_count when the list already loaded them
+     * (withCount), so a table of students needs no extra query per row.
+     */
+    public function tripRecordCounts(): array
+    {
+        return [
+            'rides' => (int) ($this->rides_count ?? $this->busCheckIns()->count()),
+            'reports' => (int) ($this->reports_count ?? $this->reportFeedbacks()->count()),
+        ];
+    }
+
+    /**
+     * Only a student with no rides and no reports can be deleted.
+     * Deleting would cascade to the trip records and change past reports.
+     */
+    public function canBeDeleted(): bool
+    {
+        if ($this->UserRole !== 'student') {
+            return false;
+        }
+
+        $counts = $this->tripRecordCounts();
+
+        return $counts['rides'] === 0 && $counts['reports'] === 0;
+    }
+
     /**
      * False when the admin has deactivated the account.
      */

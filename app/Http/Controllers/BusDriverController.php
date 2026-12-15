@@ -111,6 +111,7 @@ class BusDriverController extends Controller
                     'rating' => $rating ? round((float) $rating->avg_rating, 1) : null,
                     'ratingCount' => $rating ? (int) $rating->rating_count : 0,
                     'currentTrip' => $trip ? [
+                        'endUrl' => route('trips.end', $trip->OperationID),
                         'bus' => $trip->bus?->BusPlateNo ?? 'Unknown bus',
                         'schedule' => $trip->schedule ? $this->label($trip->schedule) : '-',
                         'stop' => $trip->Stop ?: '-',
@@ -175,39 +176,7 @@ class BusDriverController extends Controller
     }
 
 
-    /**
-     * ==========================================================
-     * ADD / EDIT / DELETE DRIVER
-     * ==========================================================
-     */
-    public function store(Request $request)
-    {
-        $validated = $request->validateWithBag('addDriver', [
-            'UserName' => ['required', 'string', 'max:255'],
-            'UserEmail' => ['required', 'email', 'max:255', 'unique:users,UserEmail'],
-            'UserContact' => ['nullable', 'string', 'max:20'],
-            'Password' => ['required', 'string', 'min:8', 'confirmed'],
-        ], [], $this->attributes());
-
-        $driver = new User();
-        $driver->UserName = trim($validated['UserName']);
-        $driver->UserEmail = strtolower(trim($validated['UserEmail']));
-        $driver->UserContact = $validated['UserContact'] ?? null;
-        $driver->Password = Hash::make($validated['Password']);
-        $driver->UserRole = 'bus_driver';
-        $driver->IsVerify = true;
-        $driver->AccountStatus = 'Active';
-        $driver->UserMatricNo = null;
-        $driver->UserMatricCard = null;
-        $driver->save();
-
-        return redirect()
-            ->route('drivers.index')
-            ->with('success', 'Bus driver ' . $driver->UserName . ' created successfully.');
-    }
-
-
-    
+        
     /**
      * Blocked when the driver has any trip history (deleting would turn
      * their trips into "Unknown driver" and lose their ratings).
@@ -259,7 +228,7 @@ class BusDriverController extends Controller
     {
         $driver = $this->drivers()->findOrFail($id);
 
-        if ($driver->drivenOperations()->where('OperationStatus', 'Active')->exists()) {
+        if ($driver->isOnTrip()) {
             return redirect()
                 ->back()
                 ->with('error', $driver->UserName . ' is on a trip right now. Deactivate after the trip is completed.');

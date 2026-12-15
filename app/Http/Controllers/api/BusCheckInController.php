@@ -19,6 +19,9 @@ class BusCheckInController extends Controller
     {
         $validated = $request->validate([
             'OperationID' => ['required', 'integer'],
+            // Student's phone position (only needed when the radius check is on).
+            'Latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'Longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
         $user = $request->user();
@@ -74,6 +77,20 @@ class BusCheckInController extends Controller
                         'CheckInStatus' => $existing->CheckInStatus,
                     ],
                 ]);
+            }
+
+            // Must be near the bus (CHECKIN_RADIUS_CHECK=false turns this off).
+            $radiusError = $this->radiusError(
+                $operation,
+                isset($validated['Latitude']) ? (float) $validated['Latitude'] : null,
+                isset($validated['Longitude']) ? (float) $validated['Longitude'] : null
+            );
+
+            if ($radiusError) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $radiusError,
+                ], 422);
             }
 
             // Capacity of the bus actually used on this trip.
@@ -149,5 +166,100 @@ class BusCheckInController extends Controller
             'success' => true,
             'message' => 'You have checked out. Thanks for riding!',
         ]);
+    }
+
+    // ============================================================
+    // CHECK-IN RADIUS
+    // ============================================================
+
+    /**
+     * Check-in radius in metres, or null when the check is off (demo).
+     * Also sent to the app in GET /api/live-buses as CheckInRadius.
+     */
+    public static function checkInRadius(): ?int
+    {
+        if (!config('app.checkin_radius_check', true)) {
+            return null;
+        }
+
+        return (int) config('app.checkin_radius', 100);
+    }
+
+    /**
+     * Error message when the student is too far from the bus, or null.
+     * Compares with the bus's GPS when it is fresh (2 min), else with the
+     * trip's current stop. Nothing to compare with = allowed.
+     */
+    private function radiusError(BusOperation $operation, ?float $latitude, ?float $longitude): ?string
+    {
+        $radius = self::checkInRadius();
+
+        if ($radius === null) {
+            return null;
+        }
+
+        [$targetLat, $targetLng, $label] = $this->busPoint($operation);
+
+        if ($targetLat === null || $targetLng === null) {
+            return null;
+        }
+
+        if ($latitude === null || $longitude === null) {
+            return 'Turn on location so we can check you are at the bus.';
+        }
+
+        $meters = $this->distanceMeters($latitude, $longitude, $targetLat, $targetLng);
+
+        if ($meters <= $radius) {
+            return null;
+        }
+
+        $away = $meters < 1000
+            ? round($meters) . ' m'
+            : number_format($meters / 1000, 1) . ' km';
+
+        return 'You are ' . $away . ' from ' . $label
+            . '. Move within ' . $radius . ' m of the bus to check in.';
+    }
+
+    /**
+     * Where the bus is: [lat, lng, label] or [null, null, null].
+     */
+    private function busPoint(BusOperation $operation): array
+    {
+        $fresh = $operation->Time && $operation->Time->diffInSeconds(now()) <= 120;
+
+        if ($fresh && $operation->Latitude !== null && $operation->Longitude !== null) {
+            return [(float) $operation->Latitude, (float) $operation->Longitude, 'the bus'];
+        }
+
+        // GPS too old: use the stop the trip is at.
+        $stop = DB::table('bus_routes')
+            ->join('routes', 'routes.RouteID', '=', 'bus_routes.RouteID')
+            ->where('bus_routes.BusRouteID', $operation->BusRouteID)
+            ->select('routes.RouteName', 'routes.Latitude', 'routes.Longitude')
+            ->first();
+
+        if ($stop && $stop->Latitude !== null && $stop->Longitude !== null) {
+            return [(float) $stop->Latitude, (float) $stop->Longitude, $stop->RouteName];
+        }
+
+        return [null, null, null];
+    }
+
+    /**
+     * Straight-line distance in metres (haversine).
+     */
+    private function distanceMeters(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earth = 6371000;
+
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+
+        $a = sin($dLat / 2) ** 2
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+
+        return $earth * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 }

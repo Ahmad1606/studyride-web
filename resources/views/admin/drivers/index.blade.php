@@ -394,6 +394,11 @@
     </div>
 </div>
 
+{{-- Hidden form used by "End trip" in the details modal --}}
+<form method="POST" action="" id="endTripForm" class="d-none">
+    @csrf
+</form>
+
 {{-- Hidden form used by the ✕ buttons in the details modal --}}
 <form method="POST" action="" id="removeForm" class="d-none">
     @csrf
@@ -560,7 +565,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (d.currentTrip) {
             trip = '<div class="notice notice-ok mb-0 mt-3"><i class="bi bi-broadcast me-1"></i><strong>On trip now:</strong> '
                 + '<span class="plate">' + esc(d.currentTrip.bus) + '</span> · ' + esc(d.currentTrip.schedule)
-                + ' · at ' + esc(d.currentTrip.stop) + ' · since ' + esc(d.currentTrip.started ?? '-') + '</div>';
+                + ' · at ' + esc(d.currentTrip.stop) + ' · since ' + esc(d.currentTrip.started ?? '-')
+                + '<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-danger" data-end-trip>'
+                + '<i class="bi bi-stop-circle me-1"></i>End trip</button>'
+                + ' <span class="muted" style="font-size:12px;">Only if the driver forgot to tap Complete Trip.</span></div>'
+                + '</div>';
         }
 
         const list = assignedByDay(d);
@@ -603,6 +612,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
         modal('detailsModal').show();
     }
+
+    // End trip (driver forgot Complete Trip): checks out students too.
+    $('detailsBody').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-end-trip]');
+        if (!btn) return;
+
+        const d = DRIVERS[detailsId];
+        if (!d || !d.currentTrip) return;
+
+        if (!confirm('End the trip on ' + d.currentTrip.bus + ' (' + d.currentTrip.schedule + ')?\n\n'
+            + 'Use this only if ' + d.name + ' forgot to tap Complete Trip. Students still on board '
+            + 'will be checked out, and the driver\'s app stops sharing location.')) return;
+
+        btn.disabled = true;
+        $('endTripForm').action = d.currentTrip.endUrl;
+        $('endTripForm').submit();
+    });
 
     $('detailsBody').addEventListener('click', function (e) {
         const btn = e.target.closest('[data-remove]');

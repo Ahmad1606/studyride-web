@@ -36,6 +36,16 @@
     </div>
 
 
+    {{-- Flash messages (End trip) --}}
+    @foreach (['success' => 'alert-success', 'warning' => 'alert-warning', 'error' => 'alert-danger'] as $key => $class)
+        @if (session($key))
+            <div class="alert {{ $class }} alert-dismissible fade show" role="alert">
+                {{ session($key) }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        @endif
+    @endforeach
+
     {{-- ==========================================================
          NEEDS ATTENTION
     =========================================================== --}}
@@ -190,6 +200,7 @@
                             <th>Passengers</th>
                             <th>GPS</th>
                             <th>Started</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -217,7 +228,23 @@
                                         <div class="db-small">{{ $trip['updated'] }}</div>
                                     @endif
                                 </td>
-                                <td>{{ $trip['since'] }}</td>
+                                <td>
+                                    {{ $trip['since'] }}
+                                    @if ($trip['late'])
+                                        <div><span class="db-chip db-chip-red">{{ $trip['late_label'] }}</span></div>
+                                    @endif
+                                </td>
+                                <td class="text-end">
+                                    {{-- For a trip the driver forgot to complete --}}
+                                    <form method="POST" action="{{ $trip['end_url'] }}" class="d-inline">
+                                        @csrf
+                                        <button type="submit"
+                                                class="btn btn-sm {{ $trip['late'] ? 'btn-danger' : 'btn-outline-danger' }}"
+                                                onclick="return confirm('End trip {{ addslashes($trip['plate']) }} · {{ addslashes($trip['schedule']) }}?\n\nUse this only if the driver forgot to tap Complete Trip. Students still on board will be checked out, and the driver\'s app stops sharing location.')">
+                                            End trip
+                                        </button>
+                                    </form>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>

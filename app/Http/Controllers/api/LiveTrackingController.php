@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\BusCheckIn;
 use App\Models\BusOperation;
+use App\Services\RoadPathService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ class LiveTrackingController extends Controller
      * (bus_operations.BusID / UserID), not from the schedule's planned bus
      * or assigned driver. Several buses can run the same schedule.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, RoadPathService $roads): JsonResponse
     {
         // No driver: students never see who is driving (privacy).
         $operations = BusOperation::with(['schedule', 'bus'])
@@ -37,7 +38,10 @@ class LiveTrackingController extends Controller
             ->get()
             ->keyBy('OperationID');
 
-        $data = $operations->map(function ($operation) use ($myCheckIns) {
+        // ?lite=1: skip the road path (used by the stop alert every 15 s).
+        $lite = $request->boolean('lite');
+
+        $data = $operations->map(function ($operation) use ($myCheckIns, $roads, $lite) {
             $schedule = $operation->schedule;
             $bus = $operation->bus;
 
@@ -92,6 +96,10 @@ class LiveTrackingController extends Controller
                 'CurrentStop' => $operation->Stop,
                 'CurrentIndex' => $currentIndex,
                 'Stops' => $stops,
+                // Road-following line through the stops ([[lat, lng], ...]),
+                // or [] -> the app draws straight lines between stops.
+                // ?lite=1 (student stop alert): no road path, much smaller.
+                'Path' => $lite ? [] : $roads->pathFor($stops),
                 'IsCheckedIn' => $myCheckIn !== null,
                 'MyCheckInID' => optional($myCheckIn)->CheckInID,
             ];
@@ -100,6 +108,8 @@ class LiveTrackingController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Live buses retrieved successfully.',
+            // Check-in radius in metres, or null (demo: no location needed).
+            'CheckInRadius' => BusCheckInController::checkInRadius(),
             'data' => $data,
         ]);
     }

@@ -552,7 +552,7 @@
             <div class="lg-logo-mark">SR</div>
             <div>
                 <div class="lg-logo-name">StudyRide</div>
-                <div class="lg-logo-sub">Admin Portal · JPPH UMPSA</div>
+                <div class="lg-logo-sub">Admin Portal · PPPH UMPSA</div>
             </div>
         </div>
 
@@ -729,10 +729,10 @@
             </form>
 
             <!-- F1: forgot password note -->
-            <div class="lg-help">
+            {{-- <div class="lg-help">
                 <i class="bi bi-info-circle"></i>
                 <div>Forgot your password? Contact the system administrator to reset it.</div>
-            </div>
+            </div> --}}
 
             <div class="lg-foot">
                 &copy; {{ now()->year }} StudyRide · JPPH UMPSA

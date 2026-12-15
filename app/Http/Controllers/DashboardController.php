@@ -8,6 +8,7 @@ use App\Models\BusOperation;
 use App\Models\BusSchedule;
 use App\Models\ReportFeedback;
 use App\Models\User;
+use App\Services\AdminAlerts;
 use Carbon\Carbon;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
@@ -17,6 +18,9 @@ class DashboardController extends Controller
 {
     /** Seconds since the last GPS update before a trip shows "No signal". */
     const LIVE_SECONDS = 60;
+
+    /** Minutes past the schedule's end before a running trip is flagged. */
+    const LATE_MINUTES = AdminAlerts::LATE_MINUTES;
 
     /** Rows shown in the dashboard lists. */
     const SCHEDULE_LIMIT = 8;
@@ -44,13 +48,15 @@ class DashboardController extends Controller
         $kpi            = $this->todayKpis($today, $weekStart);
         $snapshot       = $this->snapshot($kpi['buses_on_trip']);
         $todaySchedules = $this->todaySchedules($now);
+        $liveTrips      = $this->liveTrips($now);
 
         return view('admin.dashboard', [
             'now'            => $now,
             'kpi'            => $kpi,
             'snapshot'       => $snapshot,
-            'attention'      => $this->attention($snapshot, $todaySchedules),
-            'liveTrips'      => $this->liveTrips($now),
+            // Same list as the topbar bell (App\Services\AdminAlerts).
+            'attention'      => app(AdminAlerts::class)->items(),
+            'liveTrips'      => $liveTrips,
             'schedules'      => $todaySchedules->take(self::SCHEDULE_LIMIT)->values(),
             'schedulesTotal' => $todaySchedules->count(),
             'latestReports'  => $this->latestReports($now),
@@ -143,7 +149,16 @@ class DashboardController extends Controller
                 $capacity   = $operation->bus?->Capacity;
                 $passengers = (int) $operation->passengers;
 
+                // Still running 30+ min after the schedule's end: probably
+                // the driver forgot Complete Trip.
+                $overdue = $operation->minutesOverdue($now);
+                $late    = $overdue !== null && $overdue >= self::LATE_MINUTES;
+
                 return [
+                    'id'           => $operation->OperationID,
+                    'end_url'      => route('trips.end', $operation->OperationID),
+                    'late'         => $late,
+                    'late_label'   => $late ? $this->lateText($overdue) : null,
                     'plate'        => $operation->bus?->BusPlateNo ?? 'No bus',
                     'driver'       => $operation->driver?->UserName ?? 'Unknown driver',
                     'schedule'     => $this->scheduleLabel($operation->schedule),
@@ -274,8 +289,13 @@ class DashboardController extends Controller
 
     private function snapshot(int $busesOnTrip): array
     {
-        $studentsTotal    = User::where('UserRole', 'student')->count();
-        $studentsVerified = User::where('UserRole', 'student')->where('IsVerify', true)->count();
+        $studentsTotal  = User::where('UserRole', 'student')->count();
+        $studentsActive = User::where('UserRole', 'student')->where('AccountStatus', 'Active')->count();
+
+        // Students who checked in on a trip in the last 7 days.
+        $studentsRode = BusCheckIn::whereHas('operation', function ($q) {
+            $q->where('StartTime', '>=', now()->subDays(7));
+        })->distinct()->count('UserID');
 
         $driversTotal  = User::where('UserRole', 'bus_driver')->count();
         $driversActive = User::where('UserRole', 'bus_driver')->where('AccountStatus', 'Active')->count();
@@ -287,7 +307,7 @@ class DashboardController extends Controller
         $schedulesActive = BusSchedule::where('Status', 'Active')->count();
 
         return [
-            'students_pending'     => $studentsTotal - $studentsVerified,
+            
             'buses_not_in_service' => $busesTotal - $busesInService,
 
             'tiles' => [
@@ -298,11 +318,11 @@ class DashboardController extends Controller
                     'total'     => $studentsTotal,
                     'url'       => route('users.index', ['role' => 'student']),
                     'lines'     => [
-                        ['Verified', $studentsVerified],
-                        ['Pending', $studentsTotal - $studentsVerified],
+                        ['Active', $studentsActive],
+                        ['Rode in the last 7 days', $studentsRode],
                     ],
-                    'bar_label' => 'Verified',
-                    'bar'       => $this->pct($studentsVerified, $studentsTotal),
+                    'bar_label' => 'Rode in the last 7 days',
+                    'bar'       => $this->pct($studentsRode, $studentsTotal),
                     'bar_class' => 'db-bar-blue',
                 ],
                 [
@@ -352,44 +372,7 @@ class DashboardController extends Controller
         ];
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Needs attention chips (only items with a count above 0)
-    |--------------------------------------------------------------------------
-    */
-
-    private function attention(array $snapshot, Collection $schedules): array
-    {
-        $items = [
-            [
-                'count' => $snapshot['students_pending'],
-                'label' => 'Pending student verification',
-                'icon'  => 'bi-person-check',
-                'url'   => route('users.index', ['role' => 'student']),
-            ],
-            [
-                'count' => $schedules->where('stop_count', '<', 2)->count(),
-                'label' => "Today's schedules without enough stops",
-                'icon'  => 'bi-signpost-2',
-                'url'   => route('bus-routes.index', ['filter' => 'nostops']),
-            ],
-            [
-                'count' => $schedules->where('driver_count', 0)->count(),
-                'label' => "Today's schedules with no assigned driver",
-                'icon'  => 'bi-person-badge',
-                'url'   => route('drivers.index'),
-            ],
-            [
-                'count' => $snapshot['buses_not_in_service'],
-                'label' => 'Buses Not in Service',
-                'icon'  => 'bi-tools',
-                'url'   => route('buses.index'),
-            ],
-        ];
-
-        return array_values(array_filter($items, fn ($item) => $item['count'] > 0));
-    }
-
+    
     /*
     |--------------------------------------------------------------------------
     | Helpers
@@ -414,6 +397,19 @@ class DashboardController extends Controller
         }
 
         return substr((string) $value, 0, 5);
+    }
+
+    // "45 min past schedule" / "2 h 10 min past schedule"
+    private function lateText(int $minutes): string
+    {
+        $hours = intdiv($minutes, 60);
+        $rest  = $minutes % 60;
+
+        $text = $hours > 0
+            ? $hours . ' h' . ($rest > 0 ? ' ' . $rest . ' min' : '')
+            : $rest . ' min';
+
+        return $text . ' past schedule';
     }
 
     private function agoText(Carbon $time, Carbon $now): string

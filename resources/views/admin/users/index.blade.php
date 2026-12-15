@@ -58,11 +58,12 @@
     @php
         $roleLabel   = $role === 'student' ? 'Students' : 'Bus Drivers';
         $activeCount = $totalCount - $inactiveCount;
+        $cardCol     = $role === 'student' ? 'col-md-6 col-xl-3' : 'col-md-4';
     @endphp
 
     <div class="row g-3 mb-4">
 
-        <div class="col-md-4">
+        <div class="{{ $cardCol }}">
             <div class="summary-card">
                 <div class="summary-icon icon-total">
                     <i class="bi {{ $role === 'student' ? 'bi-people' : 'bi-person-badge' }}"></i>
@@ -74,41 +75,20 @@
             </div>
         </div>
 
-        @if($role === 'student')
-
-            <div class="col-md-4">
-                <a href="{{ route('users.index', ['role' => 'student', 'verification' => 'unverified']) }}"
-                   class="summary-card summary-link">
-                    <div class="summary-icon icon-pending">
-                        <i class="bi bi-hourglass-split"></i>
-                    </div>
-                    <div>
-                        <div class="summary-number">{{ $unverifiedCount }}</div>
-                        <div class="summary-label">Waiting for Verification</div>
-                    </div>
-                    @if($unverifiedCount > 0)
-                        <i class="bi bi-chevron-right summary-arrow"></i>
-                    @endif
-                </a>
-            </div>
-
-        @else
-
-            <div class="col-md-4">
-                <div class="summary-card">
-                    <div class="summary-icon icon-active">
-                        <i class="bi bi-check-circle"></i>
-                    </div>
-                    <div>
-                        <div class="summary-number">{{ $activeCount }}</div>
-                        <div class="summary-label">Active Accounts</div>
-                    </div>
+        <div class="{{ $cardCol }}">
+            <a href="{{ route('users.index', ['role' => $role, 'status' => 'Active']) }}"
+               class="summary-card summary-link">
+                <div class="summary-icon icon-active">
+                    <i class="bi bi-check-circle"></i>
                 </div>
-            </div>
+                <div>
+                    <div class="summary-number">{{ $activeCount }}</div>
+                    <div class="summary-label">Active Accounts</div>
+                </div>
+            </a>
+        </div>
 
-        @endif
-
-        <div class="col-md-4">
+        <div class="{{ $cardCol }}">
             <a href="{{ route('users.index', ['role' => $role, 'status' => 'Inactive']) }}"
                class="summary-card summary-link">
                 <div class="summary-icon icon-inactive">
@@ -123,6 +103,20 @@
                 @endif
             </a>
         </div>
+
+        @if($role === 'student')
+            <div class="{{ $cardCol }}">
+                <div class="summary-card">
+                    <div class="summary-icon icon-pending">
+                        <i class="bi bi-bus-front"></i>
+                    </div>
+                    <div>
+                        <div class="summary-number">{{ $rodeWeekCount }}</div>
+                        <div class="summary-label">Rode in the Last 7 Days</div>
+                    </div>
+                </div>
+            </div>
+        @endif
 
     </div>
 

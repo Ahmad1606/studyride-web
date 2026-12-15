@@ -136,6 +136,44 @@ class BusOperation extends Model
         return $query->where('OperationStatus', 'Active');
     }
 
+    /**
+     * Minutes this running trip is past its schedule's end time, or null
+     * (not running, not late yet, or no schedule to compare with).
+     * A trip started after the schedule's end (driver started late) is
+     * given the schedule's normal length from its own start.
+     */
+    public function minutesOverdue($now = null): ?int
+    {
+        if ($this->OperationStatus !== 'Active' || ! $this->StartTime) {
+            return null;
+        }
+
+        $schedule = $this->schedule;
+
+        if (! $schedule || ! $schedule->StartTime || ! $schedule->EndTime) {
+            return null;
+        }
+
+        $now = $now ?? now();
+
+        $start = $this->StartTime->copy()->setTimeFromTimeString($schedule->StartTime->format('H:i'));
+        $end = $this->StartTime->copy()->setTimeFromTimeString($schedule->EndTime->format('H:i'));
+
+        // Schedule that ends after midnight.
+        if ($end->lessThanOrEqualTo($start)) {
+            $end->addDay();
+        }
+
+        // Started after the planned end: allow the normal trip length.
+        if ($this->StartTime->greaterThan($end)) {
+            $end = $this->StartTime->copy()->addMinutes($start->diffInMinutes($end));
+        }
+
+        $minutes = $end->diffInMinutes($now, false);
+
+        return $minutes > 0 ? (int) $minutes : null;
+    }
+
     // Trips whose StartTime date is between $from and $to (Y-m-d, inclusive).
     public function scopeStartedBetween($query, $from, $to)
     {

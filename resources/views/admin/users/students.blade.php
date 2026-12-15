@@ -7,7 +7,7 @@
     <div class="user-card-header">
         <div>
             <h4>Student Accounts</h4>
-            <p>Review student registrations and manage their account access.</p>
+            <p>Students sign in with their UMPSA Google account. Manage their account access here.</p>
         </div>
     </div>
 
@@ -35,16 +35,7 @@
                 </div>
             </div>
 
-            <div class="col-lg-2 col-md-4">
-                <label class="form-label">Verification</label>
-                <select name="verification" class="form-select">
-                    <option value="">All</option>
-                    <option value="unverified" {{ $verification === 'unverified' ? 'selected' : '' }}>Pending</option>
-                    <option value="verified" {{ $verification === 'verified' ? 'selected' : '' }}>Verified</option>
-                </select>
-            </div>
-
-            <div class="col-lg-2 col-md-4">
+            <div class="col-lg-3 col-md-6">
                 <label class="form-label">Account Status</label>
                 <select name="status" class="form-select">
                     <option value="">All</option>
@@ -53,13 +44,13 @@
                 </select>
             </div>
 
-            <div class="col-lg-3 col-md-4 d-flex gap-2">
+            <div class="col-lg-4 col-md-6 d-flex gap-2">
                 <button type="submit" class="btn-filter flex-fill">
                     <i class="bi bi-funnel me-1"></i>
                     Apply
                 </button>
 
-                @if($search !== '' || $verification || $status)
+                @if($search !== '' || $status)
                     <a href="{{ route('users.index', ['role' => 'student']) }}" class="btn-reset" title="Clear search and filters">
                         <i class="bi bi-x-lg me-1"></i>
                         Clear
@@ -83,8 +74,9 @@
             <thead>
                 <tr>
                     <th>Name</th>
+                    <th>Matric No</th>
                     <th>Contact</th>
-                    <th>Verification</th>
+                    <th>Rides</th>
                     <th>Account Status</th>
                     <th class="text-end">Action</th>
                 </tr>
@@ -96,6 +88,8 @@
 
                     @php
                         $isActive = $user->AccountStatus !== 'Inactive';
+                        // Rule lives in User::canBeDeleted() (uses the counts loaded above).
+                        $canDelete = $user->canBeDeleted();
                     @endphp
 
                     <tr class="{{ $isActive ? '' : 'row-inactive' }}">
@@ -103,6 +97,16 @@
                         {{-- Name --}}
                         <td>
                             <span class="user-name">{{ $user->UserName }}</span>
+                        </td>
+
+
+                        {{-- Matric No (from the UMPSA email) --}}
+                        <td>
+                            @if($user->UserMatricNo)
+                                {{ $user->UserMatricNo }}
+                            @else
+                                <span class="not-available">-</span>
+                            @endif
                         </td>
 
 
@@ -116,19 +120,9 @@
                         </td>
 
 
-                        {{-- Verification --}}
+                        {{-- Rides --}}
                         <td>
-                            @if($user->IsVerify)
-                                <span class="status-badge verified">
-                                    <i class="bi bi-check-circle-fill"></i>
-                                    Verified
-                                </span>
-                            @else
-                                <span class="status-badge pending">
-                                    <i class="bi bi-hourglass-split"></i>
-                                    Pending
-                                </span>
-                            @endif
+                            {{ $user->rides_count }}
                         </td>
 
 
@@ -152,22 +146,13 @@
                         <td>
                             <div class="action-buttons">
 
-                                {{-- View / Review --}}
-                                @if(!$user->IsVerify)
-                                    <a href="{{ route('users.show', $user->UserID) }}"
-                                       class="btn-act review"
-                                       title="Open the student's details and matric card to verify">
-                                        <i class="bi bi-person-check"></i>
-                                        Review
-                                    </a>
-                                @else
-                                    <a href="{{ route('users.show', $user->UserID) }}"
-                                       class="btn-act view"
-                                       title="View student details">
-                                        <i class="bi bi-eye"></i>
-                                        View
-                                    </a>
-                                @endif
+                                {{-- View --}}
+                                <a href="{{ route('users.show', $user->UserID) }}"
+                                   class="btn-act view"
+                                   title="View student details and rides">
+                                    <i class="bi bi-eye"></i>
+                                    View
+                                </a>
 
 
                                 {{-- Activate / Deactivate --}}
@@ -196,17 +181,27 @@
                                 @endif
 
 
-                                {{-- Delete --}}
-                                <form action="{{ route('users.destroy', $user->UserID) }}" method="POST" class="d-inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit"
+                                {{-- Delete: only students with no rides or reports --}}
+                                @if(! $canDelete)
+                                    <button type="button"
                                             class="btn-act delete"
-                                            title="Delete account permanently"
-                                            onclick="return confirm('Permanently delete {{ addslashes($user->UserName) }}?\n\nThis also deletes their bus check-ins and submitted reports. This cannot be undone.')">
+                                            disabled
+                                            style="opacity:.35; cursor:not-allowed;"
+                                            title="Has rides or reports in the trip records. Deactivate instead.">
                                         <i class="bi bi-trash"></i>
                                     </button>
-                                </form>
+                                @else
+                                    <form action="{{ route('users.destroy', $user->UserID) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="btn-act delete"
+                                                title="Delete account permanently"
+                                                onclick="return confirm('Permanently delete {{ addslashes($user->UserName) }}?\n\nThis cannot be undone.')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                @endif
 
                             </div>
                         </td>
@@ -216,19 +211,19 @@
                 @empty
 
                     <tr>
-                        <td colspan="5" class="empty-state">
+                        <td colspan="6" class="empty-state">
 
                             <i class="bi bi-people"></i>
 
                             <h6>No students found</h6>
 
-                            @if($search !== '' || $verification || $status)
+                            @if($search !== '' || $status)
                                 <p>No students match your search or filters.</p>
                                 <a href="{{ route('users.index', ['role' => 'student']) }}" class="btn btn-sm btn-outline-secondary">
                                     Clear search and filters
                                 </a>
                             @else
-                                <p>Students who register through the mobile app will appear here.</p>
+                                <p>Students appear here after their first sign-in with their UMPSA Google account.</p>
                             @endif
 
                         </td>

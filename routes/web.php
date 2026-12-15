@@ -14,6 +14,7 @@ use App\Http\Controllers\BusDriverController;
 use App\Http\Controllers\ReportFeedbackController;
 use App\Http\Controllers\TripReportController;
 use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\TripController;
 
 
 /*
@@ -93,17 +94,17 @@ Route::middleware('admin')->group(function () {
     Route::get('/users/{id}', [UserController::class, 'show'])
         ->name('users.show');
 
-    Route::post('/users/{id}/verify', [UserController::class, 'verify'])
-        ->name('users.verify');
-
-    Route::post('/users/{id}/reject', [UserController::class, 'reject'])
-        ->name('users.reject');
+    
 
     Route::post('/users/{id}/activate', [UserController::class, 'activate'])
         ->name('users.activate');
 
     Route::post('/users/{id}/deactivate', [UserController::class, 'deactivate'])
         ->name('users.deactivate');
+
+    // Forgot password: admin sets a new one (students and bus drivers)
+    Route::post('/users/{id}/password', [UserController::class, 'resetPassword'])
+        ->name('users.password.reset');
 
     Route::delete('/users/{id}', [UserController::class, 'destroy'])
         ->name('users.destroy');
@@ -252,9 +253,24 @@ Route::middleware('admin')->group(function () {
 
     /*
     |--------------------------------------------------------------------------
+    | Running trips (admin "End trip" for a trip the driver forgot to complete)
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post('/trips/{operation}/end', [TripController::class, 'end'])
+        ->whereNumber('operation')
+        ->name('trips.end');
+
+
+    /*
+    |--------------------------------------------------------------------------
     | Logout
     |--------------------------------------------------------------------------
     */
+
+    // Admin's own password (topbar profile menu)
+    Route::put('/admin/password', [AdminAuthController::class, 'updatePassword'])
+        ->name('admin.password.update');
 
     Route::post('/logout', [
         AdminAuthController::class,

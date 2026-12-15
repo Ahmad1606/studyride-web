@@ -466,23 +466,87 @@
         }
 
 
-        .notification-dot {
+        
 
+        /* Bell badge + "Needs attention" menu */
+
+        .notification-count {
             position: absolute;
-
-            top: 9px;
-
-            right: 9px;
-
-            width: 9px;
-            height: 9px;
-
+            top: 4px;
+            right: 2px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 9px;
             background-color: #DC3545;
-
+            color: #FFFFFF;
+            font-size: 10.5px;
+            font-weight: 700;
+            line-height: 18px;
+            text-align: center;
             border: 2px solid #FFFFFF;
+            box-sizing: content-box;
+        }
 
-            border-radius: 50%;
+        .alert-menu {
+            width: 340px;
+            padding: 8px 0;
+            border-radius: 12px;
+            border: 1px solid #E7EBEF;
+            box-shadow: 0 10px 30px rgba(23, 37, 58, 0.12);
+        }
 
+        .alert-menu-title {
+            padding: 6px 16px 8px;
+            color: var(--dark-color);
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .alert-menu-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 16px;
+            font-size: 13px;
+            white-space: normal;
+        }
+
+        .alert-menu-item > i {
+            color: #E18A00;
+            font-size: 16px;
+        }
+
+        .alert-menu-count {
+            min-width: 24px;
+            padding: 1px 7px;
+            border-radius: 10px;
+            background: #FFF4DF;
+            color: #B86E00;
+            font-size: 12px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .alert-menu-empty {
+            padding: 10px 16px 12px;
+            color: #198754;
+            font-size: 13px;
+        }
+
+        .alert-menu-footer {
+            font-size: 13px;
+            font-weight: 600;
+            color: #08A3B5;
+        }
+
+        .admin-profile {
+            cursor: pointer;
+        }
+
+        .admin-caret {
+            color: var(--muted-color);
+            font-size: 12px;
         }
 
 
@@ -882,22 +946,66 @@
             <div class="topbar-right">
 
 
-                {{-- Notification --}}
+                {{-- Needs attention (same list as the Dashboard: App\Services\AdminAlerts) --}}
 
-                <button type="button" class="notification-button" title="Notifications">
+                @php
+                    $adminAlerts     = $adminAlerts ?? [];
+                    $adminAlertTotal = $adminAlertTotal ?? 0;
+                @endphp
 
-                    <i class="bi bi-bell"></i>
+                <div class="dropdown">
 
-                    @if(isset($pendingStudentVerification) && $pendingStudentVerification > 0)
-                        <span class="notification-dot"></span>
-                    @endif
+                    <button type="button"
+                            class="notification-button"
+                            title="Needs attention"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false">
 
-                </button>
+                        <i class="bi bi-bell"></i>
+
+                        @if($adminAlertTotal > 0)
+                            <span class="notification-count">{{ $adminAlertTotal > 99 ? '99+' : $adminAlertTotal }}</span>
+                        @endif
+
+                    </button>
+
+                    <div class="dropdown-menu dropdown-menu-end alert-menu">
+
+                        <div class="alert-menu-title">Needs attention</div>
+
+                        @forelse($adminAlerts as $alert)
+                            <a href="{{ $alert['url'] }}" class="dropdown-item alert-menu-item">
+                                <i class="bi {{ $alert['icon'] }}"></i>
+                                <span class="flex-grow-1">{{ $alert['label'] }}</span>
+                                <span class="alert-menu-count">{{ $alert['count'] }}</span>
+                            </a>
+                        @empty
+                            <div class="alert-menu-empty">
+                                <i class="bi bi-check-circle"></i>
+                                All good. Nothing needs attention.
+                            </div>
+                        @endforelse
+
+                        <div class="dropdown-divider"></div>
+
+                        <a href="{{ route('dashboard') }}" class="dropdown-item alert-menu-footer">
+                            Open Dashboard
+                        </a>
+
+                    </div>
+
+                </div>
 
 
                 {{-- Administrator Profile --}}
 
-                <div class="admin-profile">
+                <div class="dropdown">
+
+                <div class="admin-profile"
+                     role="button"
+                     data-bs-toggle="dropdown"
+                     aria-expanded="false"
+                     title="Account">
 
                     <div class="admin-info">
 
@@ -914,6 +1022,32 @@
                     <div class="admin-avatar">
                         {{ strtoupper(substr(Auth::user()->UserName, 0, 1)) }}
                     </div>
+
+                    <i class="bi bi-chevron-down admin-caret"></i>
+
+                </div>
+
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li>
+                        <button type="button"
+                                class="dropdown-item"
+                                data-bs-toggle="modal"
+                                data-bs-target="#adminPasswordModal">
+                            <i class="bi bi-key me-2"></i>
+                            Change Password
+                        </button>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="dropdown-item text-danger">
+                                <i class="bi bi-box-arrow-right me-2"></i>
+                                Logout
+                            </button>
+                        </form>
+                    </li>
+                </ul>
 
                 </div>
 
@@ -944,6 +1078,77 @@
     =========================================================== --}}
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+
+    {{-- ==========================================================
+         CHANGE MY PASSWORD (administrator)
+    =========================================================== --}}
+
+    <div class="modal fade" id="adminPasswordModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="POST" action="{{ route('admin.password.update') }}" class="modal-content">
+                @csrf
+                @method('PUT')
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Change Password</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="mb-3">
+                        <label class="form-label">Current password</label>
+                        <input type="password"
+                               name="CurrentPassword"
+                               class="form-control @error('CurrentPassword', 'adminPassword') is-invalid @enderror"
+                               required
+                               autocomplete="current-password">
+                        @error('CurrentPassword', 'adminPassword')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">New password</label>
+                        <input type="password"
+                               name="NewPassword"
+                               class="form-control @error('NewPassword', 'adminPassword') is-invalid @enderror"
+                               minlength="8"
+                               required
+                               autocomplete="new-password">
+                        @error('NewPassword', 'adminPassword')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text">At least 8 characters.</div>
+                    </div>
+
+                    <div>
+                        <label class="form-label">Confirm new password</label>
+                        <input type="password"
+                               name="NewPassword_confirmation"
+                               class="form-control"
+                               minlength="8"
+                               required
+                               autocomplete="new-password">
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Change Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if($errors->adminPassword->any())
+        <script>
+            // Validation failed: show the form again with the message.
+            new bootstrap.Modal(document.getElementById('adminPasswordModal')).show();
+        </script>
+    @endif
 
 
     {{-- Page-specific scripts --}}

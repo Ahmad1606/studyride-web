@@ -25,6 +25,9 @@ return new class extends Migration
 
             $table->boolean('IsVerify')->default(false);
 
+            // Active | Inactive (admin can deactivate an account)
+            $table->string('AccountStatus')->default('Active');
+
             $table->string('UserMatricNo')->nullable()->unique();
             $table->string('UserMatricCard')->nullable();
 

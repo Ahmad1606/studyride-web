@@ -84,8 +84,8 @@
             <thead>
                 <tr>
                     <th>Name</th>
+                    <th>Email</th>
                     <th>Contact</th>
-                    <th>Verification</th>
                     <th>Account Status</th>
                     <th class="text-end">Action</th>
                 </tr>
@@ -107,6 +107,10 @@
                         </td>
 
 
+                        {{-- Email --}}
+                        <td>{{ $user->UserEmail }}</td>
+
+
                         {{-- Contact --}}
                         <td>
                             @if($user->UserContact)
@@ -117,20 +121,7 @@
                         </td>
 
 
-                        {{-- Verification --}}
-                        <td>
-                            @if($user->IsVerify)
-                                <span class="status-badge verified">
-                                    <i class="bi bi-check-circle-fill"></i>
-                                    Verified
-                                </span>
-                            @else
-                                <span class="status-badge pending">
-                                    <i class="bi bi-hourglass-split"></i>
-                                    Pending
-                                </span>
-                            @endif
-                        </td>
+                        
 
 
                         {{-- Account Status --}}
