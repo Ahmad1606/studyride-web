@@ -19,12 +19,14 @@ return new class extends Migration
 
             $table->string('Status')->default('Active');
 
-            $table->unsignedBigInteger('BusID');
+            // Planned bus (the plan). Null = no fixed bus, the driver
+            // picks one at Start Trip.
+            $table->unsignedBigInteger('BusID')->nullable();
 
             $table->foreign('BusID')
                 ->references('BusID')
                 ->on('buses')
-                ->onDelete('cascade');
+                ->nullOnDelete();
 
             $table->timestamps();
         });

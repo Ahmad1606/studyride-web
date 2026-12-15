@@ -8,32 +8,33 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('bus_schedules', function (Blueprint $table) {
-            $table->id('ScheduleID');
+        Schema::create('driver_schedules', function (Blueprint $table) {
+            $table->id('DriverScheduleID');
 
-            $table->string('ScheduleName');
-            $table->string('Day');
+            $table->unsignedBigInteger('ScheduleID');
+            $table->unsignedBigInteger('UserID');
 
-            $table->time('StartTime');
-            $table->time('EndTime');
+            $table->foreign('ScheduleID')
+                ->references('ScheduleID')
+                ->on('bus_schedules')
+                ->onDelete('cascade');
 
-            $table->string('Status')->default('Active');
-
-            // Planned bus (the plan). Null = no fixed bus, the driver
-            // picks one at Start Trip.
-            $table->unsignedBigInteger('BusID')->nullable();
-
-            $table->foreign('BusID')
-                ->references('BusID')
-                ->on('buses')
-                ->nullOnDelete();
+            $table->foreign('UserID')
+                ->references('UserID')
+                ->on('users')
+                ->onDelete('cascade');
 
             $table->timestamps();
+
+            $table->unique([
+                'ScheduleID',
+                'UserID'
+            ]);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('bus_schedules');
+        Schema::dropIfExists('driver_schedules');
     }
 };
