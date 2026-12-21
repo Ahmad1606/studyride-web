@@ -19,7 +19,7 @@ class AdminMiddleware
             return redirect()
                 ->route('login')
                 ->withErrors([
-                    'UserEmail' => 'Please login to access the admin panel.',
+                    'login' => 'Please login to access the admin panel.',
                 ]);
         }
 
@@ -34,7 +34,7 @@ class AdminMiddleware
             return redirect()
                 ->route('login')
                 ->withErrors([
-                    'UserEmail' => 'You do not have administrator access.',
+                    'login' => 'You do not have administrator access.',
                 ]);
         }
 

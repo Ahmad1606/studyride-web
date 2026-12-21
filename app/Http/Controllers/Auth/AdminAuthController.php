@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class AdminAuthController extends Controller
 {
@@ -24,6 +25,11 @@ class AdminAuthController extends Controller
     const LOCKOUT_SECONDS = 60;
 
     /**
+     * Admin username: letters, numbers, dot, underscore, dash.
+     */
+    const USERNAME_RULE = 'regex:/^[A-Za-z0-9._-]+$/';
+
+    /**
      * Show admin login page.
      */
     public function showLogin()
@@ -34,21 +40,21 @@ class AdminAuthController extends Controller
     }
 
     /**
-     * Handle admin login.
+     * Handle admin login (username + password).
+     * The account is shared by whoever is the PPPH admin, so it is
+     * identified by a username, not a personal email.
      */
     public function login(Request $request)
     {
-        // Clean the email before validating: trim spaces, lowercase
         $request->merge([
-            'UserEmail' => Str::lower(trim((string) $request->input('UserEmail'))),
+            'Username' => trim((string) $request->input('Username')),
         ]);
 
         $credentials = $request->validate([
-            'UserEmail' => ['required', 'email', 'max:255'],
+            'Username' => ['required', 'string', 'max:255'],
             'Password' => ['required', 'string'],
         ], [
-            'UserEmail.required' => 'Please enter your email address.',
-            'UserEmail.email' => 'Please enter a valid email address.',
+            'Username.required' => 'Please enter your username.',
             'Password.required' => 'Please enter your password.',
         ]);
 
@@ -59,9 +65,13 @@ class AdminAuthController extends Controller
             return $this->lockedOut($key);
         }
 
-        $user = User::where('UserEmail', $credentials['UserEmail'])->first();
+        // Only administrator accounts can sign in here, so a student or
+        // driver with the same name never matches. (Case-insensitive.)
+        $user = User::where('UserRole', 'administrator')
+            ->where('UserName', $credentials['Username'])
+            ->first();
 
-        // Wrong email or wrong password: one general message
+        // Wrong username or wrong password: one general message
         if (! $user || ! Hash::check($credentials['Password'], $user->getAuthPassword())) {
             RateLimiter::hit($key, self::LOCKOUT_SECONDS);
 
@@ -71,7 +81,7 @@ class AdminAuthController extends Controller
 
             $left = RateLimiter::remaining($key, self::MAX_ATTEMPTS);
 
-            $message = 'The email or password is incorrect.';
+            $message = 'The username or password is incorrect.';
 
             if ($left <= 2) {
                 $message .= ' ' . $left . ' ' . Str::plural('attempt', $left) . ' left before a short lockout.';
@@ -82,11 +92,6 @@ class AdminAuthController extends Controller
 
         // Password is correct from here on
         RateLimiter::clear($key);
-
-        // D1: clear messages only after a correct password
-        if ($user->UserRole !== 'administrator') {
-            return $this->failed('This portal is for administrators. Please use the StudyRide mobile app.');
-        }
 
         if ($user->AccountStatus === 'Inactive') {
             return $this->failed('This account has been deactivated. Please contact the system administrator.');
@@ -106,7 +111,7 @@ class AdminAuthController extends Controller
 
         return redirect()
             ->intended(route('dashboard'))
-            ->with('success', 'Welcome back, ' . $user->UserName . '!');
+            ->with('success', 'Welcome back, PPPH Administrator!');
     }
 
     /**
@@ -153,10 +158,56 @@ class AdminAuthController extends Controller
         $admin->Password = Hash::make($validated['NewPassword']);
         $admin->save();
 
-        // Keep this browser signed in, sign out other browsers.
+        // New session ID for this browser. Other signed-in browsers stay
+        // signed in until their session expires (SESSION_LIFETIME).
         $request->session()->regenerate();
 
         return back()->with('success', 'Your password has been changed.');
+    }
+
+    /**
+     * Change the signed-in administrator's username
+     * (topbar profile menu > Change Username). Used at handover.
+     */
+    public function updateUsername(Request $request)
+    {
+        $admin = Auth::user();
+
+        $request->merge([
+            'NewUsername' => trim((string) $request->input('NewUsername')),
+        ]);
+
+        $validated = $request->validateWithBag('adminUsername', [
+            'NewUsername' => [
+                'required',
+                'string',
+                'min:3',
+                'max:30',
+                self::USERNAME_RULE,
+                // Unique among administrators only
+                Rule::unique('users', 'UserName')
+                    ->where('UserRole', 'administrator')
+                    ->ignore($admin->UserID, 'UserID'),
+            ],
+            'UsernamePassword' => ['required', 'string'],
+        ], [
+            'NewUsername.regex' => 'Use letters, numbers, dot (.), underscore (_) or dash (-) only, no spaces.',
+            'NewUsername.unique' => 'This username is already used by another administrator.',
+        ], [
+            'NewUsername' => 'new username',
+            'UsernamePassword' => 'current password',
+        ]);
+
+        if (! Hash::check($validated['UsernamePassword'], $admin->getAuthPassword())) {
+            return back()
+                ->withErrors(['UsernamePassword' => 'The current password is incorrect.'], 'adminUsername')
+                ->withInput($request->only('NewUsername'));
+        }
+
+        $admin->UserName = $validated['NewUsername'];
+        $admin->save();
+
+        return back()->with('success', 'Your username is now "' . $admin->UserName . '". Use it the next time you sign in.');
     }
 
     /**
@@ -166,7 +217,7 @@ class AdminAuthController extends Controller
     {
         return back()
             ->withErrors(['login' => $message])
-            ->onlyInput('UserEmail', 'remember');
+            ->onlyInput('Username', 'remember');
     }
 
     /**
@@ -181,15 +232,15 @@ class AdminAuthController extends Controller
                 'login' => 'Too many sign-in attempts. Please try again in ' . $seconds . ' seconds.',
             ])
             ->with('lockout_seconds', $seconds)
-            ->onlyInput('UserEmail', 'remember');
+            ->onlyInput('Username', 'remember');
     }
 
     /**
-     * One limiter per email + IP address.
+     * One limiter per username + IP address.
      */
     private function throttleKey(Request $request): string
     {
-        return 'admin-login|' . Str::transliterate(Str::lower((string) $request->input('UserEmail'))) . '|' . $request->ip();
+        return 'admin-login|' . Str::transliterate(Str::lower((string) $request->input('Username'))) . '|' . $request->ip();
     }
 
     /**

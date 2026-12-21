@@ -633,31 +633,32 @@
             <form method="POST" action="{{ route('login.submit') }}" id="loginForm" novalidate>
                 @csrf
 
-                <!-- Email -->
+                                <!-- Username -->
                 <div class="lg-field">
-                    <label class="lg-label" for="UserEmail">Email Address</label>
+                    <label class="lg-label" for="Username">Username</label>
 
                     <div class="lg-input-wrap">
-                        <i class="bi bi-envelope lg-input-icon"></i>
+                        <i class="bi bi-person lg-input-icon"></i>
 
                         <input
-                            type="email"
-                            id="UserEmail"
-                            name="UserEmail"
-                            class="lg-input @error('UserEmail') is-invalid @enderror"
-                            value="{{ old('UserEmail') }}"
-                            placeholder="admin@umpsa.edu.my"
+                            type="text"
+                            id="Username"
+                            name="Username"
+                            class="lg-input @error('Username') is-invalid @enderror"
+                            value="{{ old('Username') }}"
+                            placeholder="Enter your username"
                             autocomplete="username"
-                            inputmode="email"
+                            autocapitalize="none"
+                            spellcheck="false"
                             maxlength="255"
                             required
-                            @error('UserEmail') aria-invalid="true" aria-describedby="emailError" @enderror
-                            {{ old('UserEmail') ? '' : 'autofocus' }}
+                            @error('Username') aria-invalid="true" aria-describedby="usernameError" @enderror
+                            {{ old('Username') ? '' : 'autofocus' }}
                         >
                     </div>
 
-                    @error('UserEmail')
-                        <div class="lg-error" id="emailError">
+                    @error('Username')
+                        <div class="lg-error" id="usernameError">
                             <i class="bi bi-exclamation-circle"></i> {{ $message }}
                         </div>
                     @enderror
@@ -679,7 +680,7 @@
                             autocomplete="current-password"
                             required
                             @error('Password') aria-invalid="true" aria-describedby="passwordError" @enderror
-                            {{ old('UserEmail') ? 'autofocus' : '' }}
+                            {{ old('Username') ? 'autofocus' : '' }}
                         >
 
                         <button

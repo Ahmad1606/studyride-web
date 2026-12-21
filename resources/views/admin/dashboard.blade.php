@@ -15,7 +15,7 @@
 
         <div>
             <h2 class="db-heading">
-                Welcome back, {{ Auth::user()->UserName }}
+                Welcome back, PPPH Administrator
             </h2>
 
             <p class="db-subtitle mb-0">

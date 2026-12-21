@@ -1010,7 +1010,7 @@
                     <div class="admin-info">
 
                         <div class="admin-name">
-                            {{ Auth::user()->UserName }}
+                            PPPH Administrator
                         </div>
 
                         <div class="admin-role">
@@ -1020,7 +1020,7 @@
                     </div>
 
                     <div class="admin-avatar">
-                        {{ strtoupper(substr(Auth::user()->UserName, 0, 1)) }}
+                        P
                     </div>
 
                     <i class="bi bi-chevron-down admin-caret"></i>
@@ -1033,8 +1033,13 @@
                                 class="dropdown-item"
                                 data-bs-toggle="modal"
                                 data-bs-target="#adminPasswordModal">
-                            <i class="bi bi-key me-2"></i>
-                            Change Password
+                    <li>
+                        <button type="button"
+                                class="dropdown-item"
+                                data-bs-toggle="modal"
+                                data-bs-target="#adminUsernameModal">
+                            <i class="bi bi-person-badge me-2"></i>
+                            Change Username
                         </button>
                     </li>
                     <li><hr class="dropdown-divider"></li>
@@ -1147,6 +1152,79 @@
         <script>
             // Validation failed: show the form again with the message.
             new bootstrap.Modal(document.getElementById('adminPasswordModal')).show();
+        </script>
+    @endif
+
+    
+
+    {{-- ==========================================================
+         CHANGE MY USERNAME (administrator, used at handover)
+    =========================================================== --}}
+
+    <div class="modal fade" id="adminUsernameModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="POST" action="{{ route('admin.username.update') }}" class="modal-content">
+                @csrf
+                @method('PUT')
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Change Username</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="mb-3">
+                        <label class="form-label">Current username</label>
+                        <input type="text"
+                               class="form-control"
+                               value="{{ Auth::user()->UserName }}"
+                               disabled>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">New username</label>
+                        <input type="text"
+                               name="NewUsername"
+                               value="{{ old('NewUsername') }}"
+                               class="form-control @error('NewUsername', 'adminUsername') is-invalid @enderror"
+                               minlength="3"
+                               maxlength="30"
+                               pattern="[A-Za-z0-9._\-]+"
+                               required
+                               autocomplete="username">
+                        @error('NewUsername', 'adminUsername')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <div class="form-text">3 to 30 characters: letters, numbers, dot, underscore or dash. No spaces.</div>
+                    </div>
+
+                    <div>
+                        <label class="form-label">Current password</label>
+                        <input type="password"
+                               name="UsernamePassword"
+                               class="form-control @error('UsernamePassword', 'adminUsername') is-invalid @enderror"
+                               required
+                               autocomplete="current-password">
+                        @error('UsernamePassword', 'adminUsername')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Change Username</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if($errors->adminUsername->any())
+        <script>
+            // Validation failed: show the form again with the message.
+            new bootstrap.Modal(document.getElementById('adminUsernameModal')).show();
         </script>
     @endif
 
