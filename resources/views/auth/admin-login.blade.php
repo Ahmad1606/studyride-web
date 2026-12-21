@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex, nofollow">
 
     <title>Sign In · StudyRide Admin</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
