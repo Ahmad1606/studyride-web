@@ -1033,6 +1033,10 @@
                                 class="dropdown-item"
                                 data-bs-toggle="modal"
                                 data-bs-target="#adminPasswordModal">
+                            <i class="bi bi-key me-2"></i>
+                            Change Password
+                        </button>
+                    </li>
                     <li>
                         <button type="button"
                                 class="dropdown-item"
