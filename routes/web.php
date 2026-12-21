@@ -269,6 +269,9 @@ Route::middleware('admin')->group(function () {
     */
 
 
+        Route::put('/admin/password', [AdminAuthController::class, 'updatePassword'])
+        ->name('admin.password.update');
+        
     // Admin's own username (topbar profile menu, used at handover)
     Route::put('/admin/username', [AdminAuthController::class, 'updateUsername'])
         ->name('admin.username.update');
