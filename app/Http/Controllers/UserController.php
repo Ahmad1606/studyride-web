@@ -6,7 +6,6 @@ use App\Models\BusCheckIn;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 
 class UserController extends Controller
 {
@@ -104,10 +103,10 @@ class UserController extends Controller
         $driver->UserContact = $validated['UserContact'] ?? null;
         $driver->Password = \Illuminate\Support\Facades\Hash::make($validated['Password']);
         $driver->UserRole = 'bus_driver';
-        $driver->IsVerify = true;
+        // Must set their own password at first sign-in in the app.
+        $driver->IsSetupComplete = false;
         $driver->AccountStatus = 'Active';
         $driver->UserMatricNo = null;
-        $driver->UserMatricCard = null;
         $driver->save();
 
         return redirect()
@@ -172,6 +171,13 @@ class UserController extends Controller
         ]);
 
         $user->Password = Hash::make($validated['NewPassword']);
+
+        // A driver must replace the password the admin gave them
+        // (first-time setup runs again at their next sign-in).
+        if ($user->UserRole === 'bus_driver') {
+            $user->IsSetupComplete = false;
+        }
+
         $user->save();
 
         // Sign out of the mobile app everywhere.
@@ -254,11 +260,7 @@ class UserController extends Controller
                     . ' in the trip records, so the account cannot be deleted. Deactivate it instead.');
         }
 
-        // Remove the uploaded matric card file
-        if ($user->UserMatricCard) {
-            Storage::disk('public')->delete($user->UserMatricCard);
-        }
-
+        
         $user->tokens()->delete();
         $user->delete();
 

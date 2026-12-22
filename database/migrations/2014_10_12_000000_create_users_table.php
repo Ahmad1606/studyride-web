@@ -23,14 +23,15 @@ return new class extends Migration
 
             $table->string('UserContact')->nullable();
 
-            $table->boolean('IsVerify')->default(false);
+            // False until the user finishes the first-time setup in the app
+            // (students: name + phone; drivers: phone + own password).
+            $table->boolean('IsSetupComplete')->default(false);
 
             // Active | Inactive (admin can deactivate an account)
             $table->string('AccountStatus')->default('Active');
 
             $table->string('UserMatricNo')->nullable()->unique();
-            $table->string('UserMatricCard')->nullable();
-
+            
             $table->timestamps();
         });
     }

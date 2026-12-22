@@ -97,10 +97,7 @@ class AdminAuthController extends Controller
             return $this->failed('This account has been deactivated. Please contact the system administrator.');
         }
 
-        if (! $user->IsVerify) {
-            return $this->failed('This account is not verified yet. Please contact the system administrator.');
-        }
-
+        
         // B1: keep me signed in (only if users.remember_token exists)
         $remember = $this->canRemember() && $request->boolean('remember');
 

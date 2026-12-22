@@ -69,6 +69,12 @@ Route::middleware('auth:sanctum')->group(function () {
         ProfileController::class,
         'changePassword'
     ]);
+    
+    // First-time setup after the first sign-in
+    Route::put('/profile/setup', [
+        ProfileController::class,
+        'setup'
+    ]);
 
     Route::get('/bus-schedules', [
         BusScheduleController::class,

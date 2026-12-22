@@ -3,13 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasFactory, HasApiTokens, Notifiable;
+    use HasApiTokens, Notifiable;
 
     protected $table = 'users';
 
@@ -25,10 +24,9 @@ class User extends Authenticatable
         'Password',
         'UserRole',
         'UserContact',
-        'IsVerify',
+        'IsSetupComplete',
         'AccountStatus',
         'UserMatricNo',
-        'UserMatricCard',
     ];
 
     protected $hidden = [
@@ -36,7 +34,7 @@ class User extends Authenticatable
     ];
 
     protected $casts = [
-        'IsVerify' => 'boolean',
+        'IsSetupComplete' => 'boolean',
     ];
 
     /**
@@ -106,10 +104,10 @@ class User extends Authenticatable
             'UserName' => $this->UserName,
             'UserRole' => $this->UserRole,
             'UserContact' => $this->UserContact,
-            'IsVerify' => (bool) $this->IsVerify,
+            'IsSetupComplete' => (bool) $this->IsSetupComplete,
             'AccountStatus' => $this->AccountStatus ?? 'Active',
             'UserMatricNo' => $this->UserMatricNo,
-            'UserMatricCard' => $this->UserMatricCard,
+            
         ];
     }
 

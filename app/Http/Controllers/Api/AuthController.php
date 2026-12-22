@@ -17,7 +17,7 @@ class AuthController extends Controller
      *
      * Checks, after a correct password: mobile role -> the tab the user
      * chose (Role) -> AccountStatus. No admin approval for students any more
-     * (22 Nov 2026), so IsVerify is not checked here.
+     * (22 Nov 2026).
      */
     public function login(Request $request)
     {
@@ -128,10 +128,7 @@ class AuthController extends Controller
                 return $this->fail('Your account has been deactivated. Please contact the StudyRide admin.', 403);
             }
 
-            // The student email is the proof now: no admin approval.
-            if (!$user->IsVerify) {
-                $user->update(['IsVerify' => true]);
-            }
+            
         } else {
             $name = trim((string) ($claims['name'] ?? ''));
 
@@ -142,10 +139,9 @@ class AuthController extends Controller
                 'Password' => Hash::make(Str::random(40)),
                 'UserRole' => 'student',
                 'UserContact' => null,
-                'IsVerify' => true,
+                'IsSetupComplete' => false,
                 'AccountStatus' => 'Active',
                 'UserMatricNo' => $this->matricFromEmail($email),
-                'UserMatricCard' => null,
             ]);
 
             $created = true;
