@@ -223,8 +223,8 @@ class DriverOperationController extends Controller
         $startLat = isset($validated['Latitude']) ? (float) $validated['Latitude'] : null;
         $startLng = isset($validated['Longitude']) ? (float) $validated['Longitude'] : null;
 
-        // Start radius: the driver must be near the first stop
-        // (config/app.php, turned off with START_TRIP_RADIUS_CHECK=false for demos).
+        // Start radius: the driver must be at the depot (or the first stop when
+        // no depot is set). Off with START_TRIP_RADIUS_CHECK=false for demos.
         $radiusError = $this->startRadiusError($firstStop, $startLat, $startLng);
 
         if ($radiusError) {
@@ -636,18 +636,28 @@ class DriverOperationController extends Controller
     /**
      * Start radius settings (config/app.php -> .env).
      * Enabled = false lets drivers start anywhere (demo mode).
+     * Depot = where every trip starts (null when DEPOT_LAT/DEPOT_LNG are not set).
      */
     public static function startRadius(): array
     {
+        $lat = config('app.depot_lat');
+        $lng = config('app.depot_lng');
+
         return [
             'Enabled' => (bool) config('app.start_trip_radius_check', true),
             'Meters' => (int) config('app.start_trip_radius', 200),
+            'Depot' => (is_numeric($lat) && is_numeric($lng)) ? [
+                'Name' => (string) config('app.depot_name', 'Depot'),
+                'Latitude' => (float) $lat,
+                'Longitude' => (float) $lng,
+            ] : null,
         ];
     }
 
     /**
      * Why the driver can't start here, or null when they can.
-     * No check when the radius is off or the first stop has no coordinates.
+     * Checked against the depot; without a depot, against the first stop.
+     * No check when the radius is off or the place has no coordinates.
      */
     private function startRadiusError($firstStop, ?float $latitude, ?float $longitude): ?string
     {
@@ -657,21 +667,28 @@ class DriverOperationController extends Controller
             return null;
         }
 
-        if ($firstStop->Latitude === null || $firstStop->Longitude === null) {
-            return null;
+        if ($radius['Depot']) {
+            $name = $radius['Depot']['Name'];
+            $placeLat = $radius['Depot']['Latitude'];
+            $placeLng = $radius['Depot']['Longitude'];
+            $place = 'the depot';
+        } else {
+            if ($firstStop->Latitude === null || $firstStop->Longitude === null) {
+                return null;
+            }
+
+            $name = $firstStop->RouteName;
+            $placeLat = (float) $firstStop->Latitude;
+            $placeLng = (float) $firstStop->Longitude;
+            $place = 'the first stop';
         }
 
         if ($latitude === null || $longitude === null) {
             return 'Turn on location (GPS) so we can check you are at '
-                . $firstStop->RouteName . ' before starting the trip.';
+                . $name . ' before starting the trip.';
         }
 
-        $meters = $this->distanceMeters(
-            $latitude,
-            $longitude,
-            (float) $firstStop->Latitude,
-            (float) $firstStop->Longitude
-        );
+        $meters = $this->distanceMeters($latitude, $longitude, $placeLat, $placeLng);
 
         if ($meters <= $radius['Meters']) {
             return null;
@@ -681,8 +698,8 @@ class DriverOperationController extends Controller
             ? (int) round($meters) . ' m'
             : number_format($meters / 1000, 1) . ' km';
 
-        return 'You are ' . $away . ' from ' . $firstStop->RouteName
-            . '. Move within ' . $radius['Meters'] . ' m of the first stop to start this trip.';
+        return 'You are ' . $away . ' from ' . $name
+            . '. Move within ' . $radius['Meters'] . ' m of ' . $place . ' to start this trip.';
     }
 
     /**

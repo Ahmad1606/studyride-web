@@ -83,6 +83,21 @@ return [
 
     'start_trip_radius' => (int) env('START_TRIP_RADIUS', 200),
 
+    
+    /*
+    |--------------------------------------------------------------------------
+    | StudyRide: depot
+    |--------------------------------------------------------------------------
+    | Every trip starts at the depot, so the Start Trip radius is checked
+    | against it. DEPOT_LAT / DEPOT_LNG not set = the first stop is used.
+    */
+
+    'depot_name' => env('DEPOT_NAME', 'Depot'),
+
+    'depot_lat' => env('DEPOT_LAT'),
+
+    'depot_lng' => env('DEPOT_LNG'),
+
     /*
     |--------------------------------------------------------------------------
     | StudyRide: student check-in radius
